@@ -90,3 +90,38 @@ DELETE http://localhost:3333/collaborators/c1d59a64-699c-4e58-860b-d89de3f631f7
 ### 6. READ (Verificação Final)
 # -> Lista tudo e certifica-te de que o Carlos desapareceu definitivamente
 GET http://localhost:3333/collaborators
+
+
+
+
+//Teste de GALERIA
+
+### 1. CREATE - Criar registro na Galeria
+# @name criarGaleria
+POST {{baseUrl}}/gallery
+Content-Type: application/json
+
+{
+  "title": "KIZOMBA DA CONSCIÊNCIA NEGRA",
+  "description": "Celebração tradicional em Caraguatatuba.",
+  "image": "/img/teste17.jpg",
+  "date": "Novembro 2024",
+  "location": "Caraguatatuba — SP",
+  "photographer": "Acervo Zambô",
+  "externalUrl": "https://drive.google.com/drive/folders/exemplo",
+  "accentColor": "#dd341f"
+}
+
+### 2. READ - Listar todos
+GET {{baseUrl}}/gallery
+
+### 3. UPDATE - Atualizar pelo ID retornado no passo 1
+PATCH {{baseUrl}}/gallery/{{criarGaleria.response.body.item.id}}
+Content-Type: application/json
+
+{
+  "title": "KIZOMBA 2024 (ATUALIZADO)"
+}
+
+### 4. DELETE - Remover pelo ID
+DELETE {{baseUrl}}/gallery/{{criarGaleria.response.body.item.id}}

@@ -5,6 +5,7 @@ import { categoryRouter } from "./routers/categoryRouter";
 import { transparencyRouter } from "./routers/transparencyRouter";
 import { userRouter } from "./routers/userRouter";
 import { collaboratorRouter } from "./routers/collaboratorRouter";
+import { galleryRouter } from "./routers/galleryRouter";
 
 const app = new Hono();
 
@@ -34,5 +35,6 @@ app.route("/users", userRouter);
 app.route("/transparency", transparencyRouter);
 app.route("/categories", categoryRouter);
 app.route("/collaborators", collaboratorRouter);
+app.route("/gallery", galleryRouter);
 
 export default app;
