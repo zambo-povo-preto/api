@@ -53,3 +53,78 @@ GET {{baseUrl}}/transparency/files
 ### Download de arquivo (autenticado)
 GET {{baseUrl}}/transparency/files/{{uploadArquivo.response.body.file.id}}/download
 Authorization: Bearer {{fazerLogin.response.body.accessToken}}
+
+
+
+### Criar Colaborador
+POST {{baseUrl}}/collaborators
+Content-Type: application/json
+
+
+{
+  "name": "Carlos Almeida",
+  "role": "Desenvolvedor Backend",
+  "description": "Especialista em criar rotas com Hono e Cloudflare D1.",
+  "socialLabel": "@carlos.dev",
+  "socialLink": "https://linkedin.com/in/carlosalmeida"
+}
+
+### 2. READ - Listar para confirmar a criação e pegar o ID
+
+GET {{baseUrl}}/collaborators
+
+### 3. UPDATE - Atualizar os dados do Carlos
+# -> O Carlos foi promovido e tirou férias (active: false). 
+# -> Substitui 'COLE_O_ID_AQUI' pelo ID que copiaste no passo 2!
+### 3. UPDATE - Atualizar os dados do Carlos
+PATCH {{baseUrl}}/collaborators/c1d59a64-699c-4e58-860b-d89de3f631f7
+Content-Type: application/json
+
+{
+  "role": "Arquiteto de Software",
+  "description": "Responsável pela infraestrutura do Zambô. (De Férias)",
+  "active": false
+}
+
+### 5. DELETE - Carlos saiu do projeto, apagar registro
+# -> Substitui 'COLE_O_ID_AQUI' pelo mesmo ID
+DELETE http://localhost:3333/collaborators/c1d59a64-699c-4e58-860b-d89de3f631f7
+
+### 6. READ (Verificação Final)
+# -> Lista tudo e certifica-te de que o Carlos desapareceu definitivamente
+GET http://localhost:3333/collaborators
+
+
+
+
+//Teste de GALERIA
+
+### 1. CREATE - Criar registro na Galeria
+# @name criarGaleria
+POST {{baseUrl}}/gallery
+Content-Type: application/json
+
+{
+  "title": "KIZOMBA DA CONSCIÊNCIA NEGRA",
+  "description": "Celebração tradicional em Caraguatatuba.",
+  "image": "/img/teste17.jpg",
+  "date": "Novembro 2024",
+  "location": "Caraguatatuba — SP",
+  "photographer": "Acervo Zambô",
+  "externalUrl": "https://drive.google.com/drive/folders/exemplo",
+  "accentColor": "#dd341f"
+}
+
+### 2. READ - Listar todos
+GET {{baseUrl}}/gallery
+
+### 3. UPDATE - Atualizar pelo ID retornado no passo 1
+PATCH {{baseUrl}}/gallery/{{criarGaleria.response.body.item.id}}
+Content-Type: application/json
+
+{
+  "title": "KIZOMBA 2024 (ATUALIZADO)"
+}
+
+### 4. DELETE - Remover pelo ID
+DELETE {{baseUrl}}/gallery/{{criarGaleria.response.body.item.id}}
