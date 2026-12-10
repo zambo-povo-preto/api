@@ -1,4 +1,5 @@
 import { DatabaseError } from "@/errors/DatabaseError";
+import { blindIndex, decryptField, encryptField } from "@/helpers/fieldEncryption";
 
 export type AttachmentMetadata = {
   id: string;
@@ -21,7 +22,11 @@ export type AttachmentMetadata = {
 
 // Helper mapper for database record to AttachmentMetadata
 // biome-ignore lint/suspicious/noExplicitAny: D1 query row object
-const mapAttachmentRecord = (att: Record<string, any>): AttachmentMetadata => ({
+const mapAttachmentRecord = async (
+  // biome-ignore lint/suspicious/noExplicitAny: D1 query row object
+  att: Record<string, any>,
+  env: Bindings,
+): Promise<AttachmentMetadata> => ({
   id: String(att.id),
   documentId: att.document_id ? String(att.document_id) : null,
   name: String(att.name),
@@ -33,7 +38,9 @@ const mapAttachmentRecord = (att: Record<string, any>): AttachmentMetadata => ({
   attachmentType: (att.attachment_type as "invoice" | "document") || "invoice",
   createdAt: String(att.created_at),
   issuerName: att.issuer_name ? String(att.issuer_name) : null,
-  issuerDoc: att.issuer_doc ? String(att.issuer_doc) : null,
+  issuerDoc: att.issuer_doc
+    ? await decryptField(String(att.issuer_doc), env.ENCRYPTION_SECRET)
+    : null,
   invoiceNumber: att.invoice_number ? String(att.invoice_number) : null,
   amount: att.amount !== null && att.amount !== undefined ? Number(att.amount) : null,
   issueDate: att.issue_date ? String(att.issue_date) : null,
@@ -78,8 +85,8 @@ export const createAttachmentMetadata = async (
 
   const query = `
     INSERT INTO document_attachments
-    (id, document_id, name, description, object_key, public_object_key, content_type, size, attachment_type, issuer_name, issuer_doc, invoice_number, amount, issue_date, expense_type)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    (id, document_id, name, description, object_key, public_object_key, content_type, size, attachment_type, issuer_name, issuer_doc, invoice_number, amount, issue_date, expense_type, issuer_doc_hash)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     RETURNING id, document_id, name, description, object_key, public_object_key, content_type, size, attachment_type, created_at, issuer_name, issuer_doc, invoice_number, amount, issue_date, expense_type
   `;
 
@@ -95,11 +102,12 @@ export const createAttachmentMetadata = async (
       size,
       attachmentType,
       issuerName ?? null,
-      issuerDoc ?? null,
+      issuerDoc ? await encryptField(issuerDoc, env.ENCRYPTION_SECRET) : null,
       invoiceNumber ?? null,
       amount ?? null,
       issueDate ?? null,
       expenseType ?? null,
+      issuerDoc ? await blindIndex(issuerDoc, env.ENCRYPTION_SECRET) : null,
     )
     .all();
 
@@ -110,7 +118,7 @@ export const createAttachmentMetadata = async (
     });
   }
 
-  return mapAttachmentRecord(attachment);
+  return mapAttachmentRecord(attachment, env);
 };
 
 export const findAttachmentsByDocumentId = async (
@@ -136,7 +144,7 @@ export const findAttachmentsByDocumentId = async (
   query += ` ORDER BY created_at ASC`;
 
   const res = await env.DB.prepare(query).bind(...bindings).all();
-  return (res.results ?? []).map(mapAttachmentRecord);
+  return Promise.all((res.results ?? []).map((r) => mapAttachmentRecord(r, env)));
 };
 
 export const findAllAttachments = async (
@@ -200,11 +208,18 @@ export const findAllAttachments = async (
         LOWER(a.name) LIKE ?
         OR LOWER(COALESCE(a.description, '')) LIKE ?
         OR LOWER(COALESCE(a.issuer_name, '')) LIKE ?
-        OR LOWER(COALESCE(a.issuer_doc, '')) LIKE ?
+        OR a.issuer_doc_hash = ?
         OR LOWER(COALESCE(a.invoice_number, '')) LIKE ?
         OR LOWER(COALESCE(a.expense_type, '')) LIKE ?
       )`);
-      bindings.push(term, term, term, term, term, term);
+      bindings.push(
+        term,
+        term,
+        term,
+        await blindIndex(searchQuery, env.ENCRYPTION_SECRET),
+        term,
+        term,
+      );
     } else {
       conditions.push(`(
         LOWER(a.name) LIKE ?
@@ -226,7 +241,7 @@ export const findAllAttachments = async (
   const stmt = env.DB.prepare(query);
   const res = bindings.length > 0 ? await stmt.bind(...bindings).all() : await stmt.all();
 
-  return (res.results ?? []).map(mapAttachmentRecord);
+  return Promise.all((res.results ?? []).map((r) => mapAttachmentRecord(r, env)));
 };
 
 export const findAttachmentById = async (id: string, env: Bindings) => {
@@ -241,7 +256,7 @@ export const findAttachmentById = async (id: string, env: Bindings) => {
   const att = res.results?.[0];
   if (!att) return null;
 
-  return mapAttachmentRecord(att);
+  return mapAttachmentRecord(att, env);
 };
 
 export const updateAttachmentMetadata = async (
@@ -299,7 +314,7 @@ export const updateAttachmentMetadata = async (
 
   await env.DB.prepare(`
     UPDATE document_attachments
-    SET name = ?, description = ?, document_id = ?, attachment_type = ?, public_object_key = ?, issuer_name = ?, issuer_doc = ?, invoice_number = ?, amount = ?, issue_date = ?, expense_type = ?
+    SET name = ?, description = ?, document_id = ?, attachment_type = ?, public_object_key = ?, issuer_name = ?, issuer_doc = ?, invoice_number = ?, amount = ?, issue_date = ?, expense_type = ?, issuer_doc_hash = ?
     WHERE id = ?
   `)
     .bind(
@@ -309,11 +324,12 @@ export const updateAttachmentMetadata = async (
       newAttachmentType,
       newPublicObjectKey,
       newIssuerName,
-      newIssuerDoc,
+      newIssuerDoc ? await encryptField(newIssuerDoc, env.ENCRYPTION_SECRET) : null,
       newInvoiceNumber,
       newAmount,
       newIssueDate,
       newExpenseType,
+      newIssuerDoc ? await blindIndex(newIssuerDoc, env.ENCRYPTION_SECRET) : null,
       id,
     )
     .run();

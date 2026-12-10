@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { ZodError } from "zod";
 import { cors } from "hono/cors";
 import { authRouter } from "./routers/authRouter";
 import { categoryRouter } from "./routers/categoryRouter";
@@ -8,6 +9,15 @@ import { collaboratorRouter } from "./routers/collaboratorRouter";
 import { galleryRouter } from "./routers/galleryRouter";
 
 const app = new Hono();
+
+// Erros de validação (zod) devolvem 400 em vez de 500 com stack trace
+app.onError((err, c) => {
+  if (err instanceof ZodError) {
+    return c.json({ message: err.issues[0]?.message ?? "Dados inválidos" }, 400);
+  }
+  console.error(err);
+  return c.json({ message: "Erro interno" }, 500);
+});
 
 app.use(
   "*",

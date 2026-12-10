@@ -7,7 +7,8 @@
     "deploy": "wrangler deploy --minify",
     "deploy:production": "wrangler deploy --env production",
     "cf-typegen": "wrangler types --env-interface CloudflareBindings",
-    "lint": "npx @biomejs/biome format --write"
+    "lint": "npx @biomejs/biome format --write",
+    "test:security": "node --import ./tests/security/register-alias.mjs --test tests/security/*.test.ts"
   },
   "dependencies": {
     "@prisma/adapter-d1": "^7.10.1",
